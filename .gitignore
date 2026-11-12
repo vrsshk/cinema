@@ -1,0 +1,6 @@
+# Секреты и локальные данные в репозиторий не попадают
+.env
+backups/*
+!backups/.gitkeep
+__pycache__/
+*.pyc
