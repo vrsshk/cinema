@@ -1,0 +1,57 @@
+# Правила файрвола для цепочки DOCKER-USER (формат iptables-restore).
+# Применяются командой `make fw-apply`.
+#
+# Политика: запрещено всё, что не разрешено явно.
+# Через DOCKER-USER проходит весь трафик контейнеров: и между сетями Docker,
+# и внутри одной сети (для этого в ядре включён br_netfilter).
+#
+# Адреса:
+#   public   172.28.1.10 gateway
+#   internal 172.28.2.10 gateway, .20 front, .21 catalog, .22 booking, .23 notifier
+#   data     172.28.3.10 haproxy, .11 patroni1, .12 patroni2, .13 etcd, .14 redis,
+#            .21 catalog, .22 booking, .23 notifier, .31-.33 rabbit1-3
+*filter
+:DOCKER-USER - [0:0]
+
+# --- Ответные пакеты уже разрешённых соединений ---
+-A DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+# --- Снаружи в сегмент public: только HTTP на gateway ---
+-A DOCKER-USER -d 172.28.1.10 -p tcp --dport 80 -m comment --comment "client -> gateway" -j ACCEPT
+
+# --- Сегмент internal: gateway обращается к front и сервисам ---
+-A DOCKER-USER -s 172.28.2.10 -d 172.28.2.20 -p tcp --dport 80   -m comment --comment "gateway -> front" -j ACCEPT
+-A DOCKER-USER -s 172.28.2.10 -d 172.28.2.21 -p tcp --dport 8000 -m comment --comment "gateway -> catalog" -j ACCEPT
+-A DOCKER-USER -s 172.28.2.10 -d 172.28.2.22 -p tcp --dport 8000 -m comment --comment "gateway -> booking" -j ACCEPT
+-A DOCKER-USER -s 172.28.2.10 -d 172.28.2.23 -p tcp --dport 8000 -m comment --comment "gateway -> notifier" -j ACCEPT
+
+# --- Сервисы -> сегмент data (только нужные каждому сервису порты) ---
+-A DOCKER-USER -s 172.28.3.21 -d 172.28.3.10 -p tcp --dport 5432 -m comment --comment "catalog -> haproxy (PostgreSQL)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.21 -d 172.28.3.14 -p tcp --dport 6379 -m comment --comment "catalog -> redis" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.22 -d 172.28.3.10 -p tcp --dport 5432 -m comment --comment "booking -> haproxy (PostgreSQL)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.22 -d 172.28.3.10 -p tcp --dport 5672 -m comment --comment "booking -> haproxy (RabbitMQ)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.22 -d 172.28.3.14 -p tcp --dport 6379 -m comment --comment "booking -> redis" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.23 -d 172.28.3.10 -p tcp --dport 5432 -m comment --comment "notifier -> haproxy (PostgreSQL)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.23 -d 172.28.3.10 -p tcp --dport 5672 -m comment --comment "notifier -> haproxy (RabbitMQ)" -j ACCEPT
+
+# --- Внутри сегмента data: HAProxy -> узлы БД и брокера ---
+-A DOCKER-USER -s 172.28.3.10 -d 172.28.3.11 -p tcp -m multiport --dports 5432,8008 -m comment --comment "haproxy -> patroni1 (SQL, проверка)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.10 -d 172.28.3.12 -p tcp -m multiport --dports 5432,8008 -m comment --comment "haproxy -> patroni2 (SQL, проверка)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.10 -d 172.28.3.31 -p tcp -m multiport --dports 5672,15672 -m comment --comment "haproxy -> rabbit1 (AMQP, UI)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.10 -d 172.28.3.32 -p tcp -m multiport --dports 5672,15672 -m comment --comment "haproxy -> rabbit2 (AMQP, UI)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.10 -d 172.28.3.33 -p tcp -m multiport --dports 5672,15672 -m comment --comment "haproxy -> rabbit3 (AMQP, UI)" -j ACCEPT
+
+# --- Внутри сегмента data: служебный трафик кластера PostgreSQL ---
+-A DOCKER-USER -s 172.28.3.11 -d 172.28.3.13 -p tcp --dport 2379 -m comment --comment "patroni1 -> etcd" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.12 -d 172.28.3.13 -p tcp --dport 2379 -m comment --comment "patroni2 -> etcd" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.11 -d 172.28.3.12 -p tcp -m multiport --dports 5432,8008 -m comment --comment "patroni1 -> patroni2 (репликация)" -j ACCEPT
+-A DOCKER-USER -s 172.28.3.12 -d 172.28.3.11 -p tcp -m multiport --dports 5432,8008 -m comment --comment "patroni2 -> patroni1 (репликация)" -j ACCEPT
+
+# --- Внутри сегмента data: узлы RabbitMQ между собой (epmd 4369, Erlang 25672, утилиты CLI 35672-35682) ---
+-A DOCKER-USER -p tcp -m iprange --src-range 172.28.3.31-172.28.3.33 --dst-range 172.28.3.31-172.28.3.33 -m multiport --dports 4369,25672,35672:35682 -m comment --comment "rabbit <-> rabbit (кластер, CLI)" -j ACCEPT
+
+# --- Всё остальное для сетей проекта запрещено ---
+-A DOCKER-USER -s 172.28.0.0/16 -m comment --comment "запрет по умолчанию (из сетей проекта)" -j DROP
+-A DOCKER-USER -d 172.28.0.0/16 -m comment --comment "запрет по умолчанию (в сети проекта)" -j DROP
+
+COMMIT

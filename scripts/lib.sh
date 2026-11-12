@@ -17,7 +17,7 @@ root_run() {
   if [ "${FW_VIA_DOCKER:-0}" = "1" ]; then
     docker image inspect cinema-fwtool >/dev/null 2>&1 \
       || docker build -q -t cinema-fwtool firewall/fwtool >/dev/null
-    docker run --rm --privileged --net=host -v /lib/modules:/lib/modules:ro cinema-fwtool "$@"
+    docker run --rm -i --privileged --net=host -v /lib/modules:/lib/modules:ro cinema-fwtool "$@"
   else
     sudo "$@"
   fi
@@ -61,3 +61,7 @@ mq_leader() {
 # Текущее время в секундах с долями (для замера времени переключения)
 now() { date +%s.%N; }
 elapsed() { awk -v a="$1" -v b="$(now)" 'BEGIN { printf "%.1f", b - a }'; }
+
+# Правило файрвола, которое удаляется и возвращается в демонстрации 4.5
+BOOKING_DB_RULE=(-s 172.28.3.22 -d 172.28.3.10 -p tcp --dport 5432
+                 -m comment --comment "booking -> haproxy (PostgreSQL)" -j ACCEPT)
