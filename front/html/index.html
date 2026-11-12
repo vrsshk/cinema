@@ -1,1 +1,62 @@
-<h1>Онлайн-кинотеатр</h1><p>Каркас работает.</p>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Онлайн-кинотеатр</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Онлайн-кинотеатр</h1>
+    <div class="user">
+      <input id="name" placeholder="Ваше имя">
+      <input id="email" placeholder="E-mail">
+    </div>
+  </header>
+
+  <!-- Сюда выводятся сообщения об успехе и ошибках -->
+  <div id="message" hidden></div>
+
+  <main>
+    <section>
+      <h2>Сеансы</h2>
+      <div id="sessions" class="cards"></div>
+    </section>
+
+    <section id="seats-section" hidden>
+      <h2 id="seats-title">Схема мест</h2>
+      <div class="screen">экран</div>
+      <div id="seats"></div>
+      <div class="legend">
+        <span class="seat free"></span> свободно
+        <span class="seat selected"></span> выбрано
+        <span class="seat reserved"></span> бронь
+        <span class="seat paid"></span> куплено
+      </div>
+      <button id="book-btn" disabled>Забронировать</button>
+    </section>
+
+    <section>
+      <h2>Мои брони и билеты</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Фильм</th><th>Сеанс</th><th>Зал</th><th>Ряд / место</th>
+                <th>Статус</th><th>Билет</th><th></th></tr>
+          </thead>
+          <tbody id="bookings"></tbody>
+        </table>
+      </div>
+      <p id="no-bookings" class="muted">Пока ничего нет. Введите e-mail и забронируйте место.</p>
+    </section>
+
+    <section>
+      <h2>Состояние сервисов (/hello)</h2>
+      <ul id="services"></ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

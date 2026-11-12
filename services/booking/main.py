@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [booking] %(message)s")
 log = logging.getLogger("booking")
+logging.getLogger("pika").setLevel(logging.WARNING)  # библиотека брокера слишком многословна
 
 # ---------- настройки из переменных окружения ----------
 DB_DSN = (

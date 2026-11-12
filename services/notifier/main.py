@@ -17,6 +17,7 @@ from fastapi import FastAPI
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [notifier] %(message)s")
 log = logging.getLogger("notifier")
+logging.getLogger("pika").setLevel(logging.WARNING)  # библиотека брокера слишком многословна
 
 DB_DSN = (
     f"host={os.environ['DB_HOST']} port=5432 dbname={os.environ['DB_NAME']} "
