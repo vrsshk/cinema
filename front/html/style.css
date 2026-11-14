@@ -44,5 +44,3 @@ th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #323747; }
 td button { margin-right: 4px; padding: 5px 9px; }
 .muted { color: #a8adbd; font-size: 14px; }
 code { background: #14161c; padding: 2px 6px; border-radius: 4px; }
-#services { margin: 0; padding-left: 18px; font-size: 14px; color: #a8adbd; }
-#services .down { color: #ff7b86; }

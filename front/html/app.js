@@ -215,30 +215,6 @@ function addButton(parent, text, onclick, secondary) {
   parent.appendChild(btn);
 }
 
-// ---------- состояние сервисов ----------
-
-async function loadServices() {
-  const urls = {
-    gateway: "/hello",
-    front: "/front/hello",
-    catalog: "/api/catalog/hello",
-    booking: "/api/booking/hello",
-    notifier: "/api/notifier/hello",
-  };
-  $("services").innerHTML = "";
-  for (const [name, url] of Object.entries(urls)) {
-    const li = document.createElement("li");
-    try {
-      const data = await api("GET", url);
-      li.textContent = `${name}: ${data.message}`;
-    } catch (e) {
-      li.textContent = `${name}: не отвечает`;
-      li.className = "down";
-    }
-    $("services").appendChild(li);
-  }
-}
-
 // ---------- запуск ----------
 
 function refresh() {
@@ -255,5 +231,4 @@ $("book-btn").onclick = book;
 
 loadSessions();
 loadBookings();
-loadServices();
 setInterval(refresh, 5000);   // схема мест и билеты обновляются сами

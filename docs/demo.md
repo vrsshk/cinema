@@ -46,8 +46,8 @@ make status
   catalog, booking, notifier.
 - **В браузере:** http://localhost:8080/api/catalog/hello,
   http://localhost:8080/api/booking/hello,
-  http://localhost:8080/api/notifier/hello. Внизу главной страницы есть блок
-  «Состояние сервисов» с теми же ответами.
+  http://localhost:8080/api/notifier/hello, http://localhost:8080/hello
+  (gateway), http://localhost:8080/front/hello (front).
 - **Скриншот:** вывод `make status` и один из адресов в браузере.
 
 ### 2.2. Отдельные микросервисы
