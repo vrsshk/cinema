@@ -49,49 +49,68 @@
 
 ### C1 — контекст
 
+Кто пользуется системой и с чем она связана.
+
 ```mermaid
-C4Context
-    title Онлайн-кинотеатр: контекст (C1)
-    Person(customer, "Покупатель", "Выбирает сеанс, бронирует и оплачивает билет")
-    Person(admin, "Администратор", "Запускает систему, следит за кластерами, делает бэкапы")
-    System(cinema, "Онлайн-кинотеатр", "Продажа билетов на киносеансы")
-    System_Ext(pay, "Платёжная система", "В проекте заменена заглушкой")
-    Rel(customer, cinema, "Смотрит сеансы, покупает билеты", "HTTP, браузер")
-    Rel(admin, cinema, "Управляет и наблюдает", "make, docker, служебные UI")
-    Rel(cinema, pay, "Проводит оплату (заглушка)")
+flowchart TB
+    customer(["Покупатель<br/>[человек]<br/>выбирает сеанс, бронирует<br/>и оплачивает билет"])
+    admin(["Администратор<br/>[человек]<br/>запускает систему, следит<br/>за кластерами, делает бэкапы"])
+    cinema["Онлайн-кинотеатр<br/>[система]<br/>продажа билетов на киносеансы"]
+    pay["Платёжная система<br/>[внешняя система]<br/>в проекте заменена заглушкой"]
+
+    customer -->|"смотрит сеансы, покупает билеты<br/>(HTTP, браузер)"| cinema
+    admin -->|"управляет и наблюдает<br/>(make, docker, служебные страницы)"| cinema
+    cinema -->|"проводит оплату"| pay
+
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff
+    classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#ffffff
+    class customer,admin person
+    class cinema system
+    class pay external
 ```
 
 ### C2 — контейнеры
 
+Из каких частей состоит система и кто к кому обращается.
+
 ```mermaid
-C4Container
-    title Онлайн-кинотеатр: контейнеры (C2)
-    Person(customer, "Покупатель")
+flowchart TB
+    customer(["Покупатель<br/>[человек]"])
 
-    System_Boundary(cinema, "Онлайн-кинотеатр") {
-        Container(gateway, "gateway", "nginx", "Единственная точка входа, маршрутизация")
-        Container(front, "front", "nginx + HTML/JS", "Страница кинотеатра")
-        Container(catalog, "catalog", "Python, FastAPI", "Фильмы, залы, сеансы")
-        Container(booking, "booking", "Python, FastAPI", "Бронь, оплата, отмена")
-        Container(notifier, "notifier", "Python, FastAPI", "Выдаёт билеты по событиям")
-        Container(haproxy, "HAProxy", "haproxy", "Вход в сегмент данных")
-        ContainerDb(pg, "PostgreSQL", "Patroni: master + standby, etcd", "Сеансы, брони, билеты")
-        ContainerDb(redis, "Redis", "redis", "Кэш и временные брони (TTL)")
-        ContainerQueue(mq, "RabbitMQ", "3 узла, quorum-очередь", "События о бронях")
-    }
+    subgraph cinema ["Онлайн-кинотеатр"]
+        gateway["gateway<br/>[nginx]<br/>единственная точка входа"]
+        front["front<br/>[nginx, HTML и JS]<br/>страница кинотеатра"]
+        catalog["catalog<br/>[Python, FastAPI]<br/>фильмы, залы, сеансы"]
+        booking["booking<br/>[Python, FastAPI]<br/>бронь, оплата, отмена"]
+        notifier["notifier<br/>[Python, FastAPI]<br/>выдаёт билеты по событиям"]
+        haproxy["HAProxy<br/>[haproxy]<br/>вход в сегмент данных"]
+        redis[("Redis<br/>кэш и брони с TTL")]
+        pg[("PostgreSQL<br/>Patroni: master и standby, etcd<br/>сеансы, брони, билеты")]
+        mq[["RabbitMQ<br/>3 узла, quorum-очередь<br/>события о бронях"]]
+    end
 
-    Rel(customer, gateway, "HTTP", "порт 8080")
-    Rel(gateway, front, "HTTP")
-    Rel(gateway, catalog, "HTTP /api/catalog")
-    Rel(gateway, booking, "HTTP /api/booking")
-    Rel(gateway, notifier, "HTTP /hello")
-    Rel(catalog, haproxy, "SQL")
-    Rel(catalog, redis, "кэш сеансов")
-    Rel(booking, haproxy, "SQL, AMQP")
-    Rel(booking, redis, "кэш мест, брони с TTL")
-    Rel(notifier, haproxy, "SQL, AMQP")
-    Rel(haproxy, pg, "SQL на master")
-    Rel(haproxy, mq, "AMQP на живой узел")
+    customer -->|"HTTP, порт 8080"| gateway
+    gateway -->|"страница"| front
+    gateway -->|"/api/catalog"| catalog
+    gateway -->|"/api/booking"| booking
+    gateway -->|"/hello"| notifier
+
+    catalog -->|"кэш сеансов"| redis
+    booking -->|"кэш мест, брони"| redis
+    catalog -->|"SQL"| haproxy
+    booking -->|"SQL, AMQP"| haproxy
+    notifier -->|"SQL, AMQP"| haproxy
+
+    haproxy -->|"SQL на master"| pg
+    haproxy -->|"AMQP на живой узел"| mq
+
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef store fill:#2f6f4f,stroke:#1f4a35,color:#ffffff
+    class customer person
+    class gateway,front,catalog,booking,notifier,haproxy container
+    class redis,pg,mq store
 ```
 
 ## 3. Компоненты
