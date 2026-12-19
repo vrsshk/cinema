@@ -2,6 +2,13 @@
 -- Владельцы таблиц по смыслу: catalog — movies, halls, sessions;
 -- booking — bookings; notifier — tickets.
 
+CREATE TABLE IF NOT EXISTS cinema_users (
+    email TEXT PRIMARY KEY,
+    role TEXT NOT NULL CHECK (role IN ('viewer','buyer','admin')),
+    salt BYTEA NOT NULL,
+    hash BYTEA NOT NULL
+);
+
 CREATE TABLE movies (
     id           SERIAL PRIMARY KEY,
     title        TEXT NOT NULL,

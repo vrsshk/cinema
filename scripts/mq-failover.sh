@@ -3,7 +3,6 @@
 # Во время отказа продолжаем покупать билеты и проверяем, что на каждую
 # оплату выдан билет — то есть ни одно сообщение не потеряно.
 source "$(dirname "$0")/lib.sh"
-EMAIL="failover-mq@example.com"
 COUNT=8   # сколько билетов купить за время демонстрации
 
 title "1. Состояние до отказа"
@@ -19,11 +18,12 @@ PAID=0
 for i in $(seq 1 $COUNT); do
   if [ "$i" = "3" ]; then
     T0=$(now)
+    trap 'docker start "cinema-$OLD" >/dev/null 2>&1 || true' EXIT
     docker kill "cinema-$OLD" >/dev/null
     echo ">>> узел $OLD аварийно завершён"
   fi
   T_BUY=$(now)
-  if python3 scripts/buy.py --base "$BASE_URL" --email "$EMAIL" --no-ticket; then
+  if docker exec -e ADMIN_PASSWORD cinema-edge python /scripts/buy.py --no-ticket; then
     PAID=$((PAID + 1))
   fi
   if [ "$i" = "3" ]; then
@@ -41,10 +41,11 @@ sleep 3   # даём notifier обработать последние событ
 AFTER=$(psql_on "$LEADER_PG" -At -c "SELECT count(*) FROM tickets")
 echo "Успешных оплат: $PAID из $COUNT"
 echo "Новых билетов:  $((AFTER - BEFORE)) (должно совпадать с числом оплат)"
-[ "$((AFTER - BEFORE))" = "$PAID" ] && echo "РЕЗУЛЬТАТ: потерь нет" || echo "РЕЗУЛЬТАТ: ЕСТЬ РАСХОЖДЕНИЕ"
+[ "$((AFTER - BEFORE))" = "$PAID" ] && echo "РЕЗУЛЬТАТ: потерь нет" || { echo "РЕЗУЛЬТАТ: ЕСТЬ РАСХОЖДЕНИЕ"; exit 1; }
 
 title "5. Возвращаем узел: docker start cinema-$OLD"
 docker start "cinema-$OLD" >/dev/null
+trap - EXIT
 echo -n "Ждём, пока $OLD вернётся в кластер и догонит очередь"
 until docker exec "cinema-$NEW" rabbitmqctl -q list_queues name online 2>/dev/null \
         | grep booking_events | grep -q "rabbit@$OLD"; do

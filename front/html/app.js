@@ -5,6 +5,7 @@
 const $ = (id) => document.getElementById(id);
 
 let currentSession = null;   // выбранный сеанс
+let seatMap = null;
 let selectedSeat = null;     // выбранное место {row, seat}
 
 // ---------- общие функции ----------
@@ -15,7 +16,7 @@ async function api(method, url, body) {
   try {
     response = await fetch(url, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers: { "Content-Type": "application/json", ...(token ? {Authorization: token} : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
@@ -25,6 +26,7 @@ async function api(method, url, body) {
   try { data = await response.json(); } catch (e) { /* ответ не JSON */ }
   if (!response.ok) {
     const detail = data && data.detail ? data.detail : "сервис недоступен";
+    if (response.status === 429) throw new Error("Лимит запросов. Повторите через минуту.");
     throw new Error(`Ошибка ${response.status}: ${detail}`);
   }
   return data;
@@ -58,7 +60,7 @@ async function loadSessions() {
         <p>${formatTime(s.starts_at)} · ${s.hall} · ${s.price} ₽</p>
         <button>Выбрать места</button>`;
       card.querySelector("h3").textContent = s.movie;
-      card.querySelector("button").onclick = () => selectSession(s);
+      card.querySelector("button").onclick = () => { selectSession(s); card.classList.add("active"); };
       $("sessions").appendChild(card);
     }
   } catch (e) {
@@ -71,7 +73,10 @@ function selectSession(s) {
   selectedSeat = null;
   $("seats-section").hidden = false;
   $("seats-title").textContent = `${s.movie} — ${formatTime(s.starts_at)}, ${s.hall}`;
-  loadSessions();
+  document.querySelectorAll(".card").forEach((el) => el.classList.remove("active"));
+  $("seats").replaceChildren();
+  $("book-btn").disabled = true;
+  seatMap = null;
   loadSeats();
 }
 
@@ -87,6 +92,12 @@ async function loadSeats() {
     return;
   }
 
+  if (currentSession.id !== data.session_id) return;
+  seatMap = data;
+  renderSeats(data);
+}
+
+function renderSeats(data) {
   // Занятые места: "ряд:место" -> статус
   const taken = {};
   for (const t of data.taken) taken[`${t.row}:${t.seat}`] = t.status;
@@ -104,7 +115,7 @@ async function loadSeats() {
       btn.textContent = n;
       btn.className = "seat " + (status || (isSelected ? "selected" : "free"));
       btn.disabled = Boolean(status);
-      btn.onclick = () => { selectedSeat = { row: r, seat: n }; loadSeats(); };
+      btn.onclick = () => { selectedSeat = { row: r, seat: n }; renderSeats(data); };
       row.appendChild(btn);
     }
     box.appendChild(row);
@@ -119,25 +130,30 @@ async function loadSeats() {
 
 async function book() {
   const name = $("name").value.trim();
-  const email = $("email").value.trim();
-  if (!name || !email) {
-    showMessage("Введите имя и e-mail в правом верхнем углу", true);
+  if (!name || !token) {
+    showMessage("Введите имя и войдите", true);
     return;
   }
   try {
+    $("book-btn").disabled = true;
     const b = await api("POST", "/api/booking/bookings", {
       session_id: currentSession.id,
       row: selectedSeat.row,
       seat: selectedSeat.seat,
       customer_name: name,
-      customer_email: email,
     });
+    if (seatMap?.session_id === b.session_id) {
+      seatMap.taken.push({row: b.row_num, seat: b.seat_num, status: b.status});
+      selectedSeat = null;
+      renderSeats(seatMap);
+    }
     showMessage(`Место забронировано (бронь № ${b.id}). Оплатите в течение 10 минут.`);
   } catch (e) {
     showMessage("Не удалось забронировать. " + e.message, true);
   }
   selectedSeat = null;
-  refresh();
+  $("book-btn").disabled = true;
+  await loadBookings();
 }
 
 async function pay(id) {
@@ -147,7 +163,7 @@ async function pay(id) {
   } catch (e) {
     showMessage("Не удалось оплатить. " + e.message, true);
   }
-  refresh();
+  setTimeout(loadBookings, 1500);
 }
 
 async function cancel(id) {
@@ -157,21 +173,28 @@ async function cancel(id) {
   } catch (e) {
     showMessage("Не удалось отменить. " + e.message, true);
   }
-  refresh();
+  await loadBookings();
 }
 
 // ---------- мои брони и билеты ----------
 
 async function loadBookings() {
-  const email = $("email").value.trim();
   const body = $("bookings");
-  if (!email) { body.innerHTML = ""; $("no-bookings").hidden = false; return; }
+  if (!token) { body.innerHTML = ""; $("no-bookings").hidden = false; return; }
 
   let list;
   try {
-    list = await api("GET", "/api/booking/bookings?email=" + encodeURIComponent(email));
+    list = await api("GET", "/api/booking/bookings");
   } catch (e) {
-    return;  // ошибка уже видна по другим действиям; не затираем сообщение
+    showMessage(e.message, true); return;
+  }
+  if (seatMap) {
+    seatMap.taken = seatMap.taken.filter(t => !t.mine);
+    for (const b of list.filter(b => b.session_id === seatMap.session_id)) {
+      seatMap.taken = seatMap.taken.filter(t => t.row !== b.row_num || t.seat !== b.seat_num);
+      seatMap.taken.push({row: b.row_num, seat: b.seat_num, status: b.status, mine: true});
+    }
+    renderSeats(seatMap);
   }
   $("no-bookings").hidden = list.length > 0;
   body.innerHTML = "";
@@ -189,7 +212,7 @@ async function loadBookings() {
       const ticket = cell("");
       const actions = cell("");
       if (b.ticket_code) {
-        ticket.innerHTML = `<code>${b.ticket_code}</code>`;
+        ticket.appendChild(document.createElement("code")).textContent = b.ticket_code;
       } else {
         // Событие ещё не обработано notifier (или брокер был недоступен)
         ticket.textContent = "оформляется…";
@@ -217,18 +240,32 @@ function addButton(parent, text, onclick, secondary) {
 
 // ---------- запуск ----------
 
-function refresh() {
-  loadSeats();
-  loadBookings();
-}
+$("reload").onclick = loadBookings;
 
-// Имя и e-mail запоминаем в браузере (авторизации в учебном проекте нет)
-for (const id of ["name", "email"]) {
-  $(id).value = localStorage.getItem(id) || "";
-  $(id).onchange = () => { localStorage.setItem(id, $(id).value.trim()); loadBookings(); };
-}
+
+let token = "";
+$("login").onclick = async () => {
+  try {
+    token = "Basic " + btoa($("email").value.trim() + ":" + $("password").value);
+    const me = await api("GET", "/api/booking/me");
+    $("email").disabled = true;
+    $("password").value = "";
+    $("password").hidden = $("login").hidden = true;
+    $("logout").hidden = false;
+    $("admin").hidden = me.role !== "admin";
+    showMessage("Вы вошли как " + me.email + " (" + me.role + ")");
+    $("reload").hidden = me.role === "viewer";
+  } catch (e) { token = ""; showMessage(e.message, true); }
+};
+$("logout").onclick = () => location.reload();
+$("save").onclick = async () => {
+  try {
+    const user = await api("POST", "/api/booking/users", {
+      email: $("account").value, password: $("secret").value, role: $("role").value
+    });
+    $("secret").value = "";
+    showMessage(user.email + " · " + user.role);
+  } catch (e) { showMessage(e.message, true); }
+};
 $("book-btn").onclick = book;
-
 loadSessions();
-loadBookings();
-setInterval(refresh, 5000);   // схема мест и билеты обновляются сами

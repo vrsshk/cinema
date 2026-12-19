@@ -11,6 +11,7 @@ if [ "$(cat /proc/sys/net/bridge/bridge-nf-call-iptables 2>/dev/null)" != "1" ];
 fi
 
 # --noflush: остальные цепочки (их ведёт сам Docker) не трогаем.
-# Цепочка DOCKER-USER при этом очищается и заполняется заново.
+# Перезаполняем только свою цепочку CINEMA.
 root_run iptables-restore --noflush < firewall/rules.v4
+ipt -C DOCKER-USER -j CINEMA 2>/dev/null || ipt -I DOCKER-USER 1 -j CINEMA
 echo "Правила применены. Посмотреть: make fw-show"

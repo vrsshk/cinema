@@ -13,13 +13,25 @@ help:            ## Показать список команд
 # ---------- сборка и запуск ----------
 env:             ## Создать .env со случайными паролями (если его ещё нет)
 	@./scripts/make-env.sh
+	@bash scripts/tls.sh
 
 build: env       ## Собрать образы
 	docker compose build
 
-up: env          ## Поднять весь стек и дождаться готовности
-	docker compose up -d
+.PHONY: start
+start: env       ## Запуск уже собранного стенда без загрузки образов
+	docker compose up -d --no-build --pull never elasticsearch logstash kibana
+	@bash scripts/wait-log.sh
+	docker compose up -d --no-build --pull never
 	@./scripts/wait-ready.sh
+	@bash scripts/views.sh
+
+up: env          ## Поднять весь стек и дождаться готовности
+	docker compose up -d elasticsearch logstash kibana
+	@bash scripts/wait-log.sh
+	docker compose up -d --build
+	@./scripts/wait-ready.sh
+	@bash scripts/views.sh
 
 down:            ## Остановить стек (данные в томах сохраняются)
 	docker compose down
@@ -82,3 +94,27 @@ db-wipe:         ## Удалить все данные из БД (для дем�
 
 restore:         ## Восстановить БД из последней копии (или FILE=путь)
 	@./scripts/restore.sh $(FILE)
+
+.PHONY: load waf rotate
+load: ## Проверить балансировку на 200 запросах
+	docker compose exec -T edge python /scripts/load.py
+
+waf: ## Перед тестом не обращайтесь к HTTPS с этого IP 60 секунд
+	bash scripts/waf.sh
+
+rotate: ## Перевыпустить сертификат
+	bash scripts/tls.sh rotate
+	docker compose restart gateway console
+
+.PHONY: smoke monitor-check
+smoke: ## Проверить весь цикл покупки через TLS (после минуты без запросов)
+	@set -a; . ./.env; python3 scripts/smoke.py
+
+monitor-check: ## Проверить все цели Prometheus и индексы ELK
+	bash scripts/check-monitor.sh
+
+.PHONY: pods pods-down
+pods: ## Поднять два пода front и HAProxy, провести тест (rootful Podman)
+	bash scripts/pods.sh
+pods-down: ## Убрать отдельный стенд подов
+	bash scripts/pods.sh down

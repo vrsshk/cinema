@@ -1,5 +1,7 @@
 # Демонстрация по пунктам задания
 
+На Windows начните с [инструкции запуска](windows.md). Если Cinema.cmd уже завершил запуск, повторять сборку не нужно. В терминале подготовленной ВМ выполняйте команды make и docker через sudo.
+
 Перед показом стек должен быть запущен, а файрвол включён:
 
 ```bash
@@ -7,8 +9,8 @@ make up
 make fw-apply
 ```
 
-Страница кинотеатра: http://localhost:8080. На странице в правом верхнем
-углу введите имя и e-mail — без них бронь не создаётся.
+Страница кинотеатра: https://localhost:8443. Введите имя и войдите в учётную запись покупателя.
+[Установка на Windows](windows.md) · [Этапы 6–10 и результаты измерений](final.md). Между тестами шлюза выдерживайте минуту без обращений с этого IP.
 
 Команды файрвола (`make fw-*`) спрашивают пароль sudo.
 
@@ -44,10 +46,10 @@ make status
 
 - **Ожидается:** в блоке «Заглушки /hello» пять ответов: gateway, front,
   catalog, booking, notifier.
-- **В браузере:** http://localhost:8080/api/catalog/hello,
-  http://localhost:8080/api/booking/hello,
-  http://localhost:8080/api/notifier/hello, http://localhost:8080/hello
-  (gateway), http://localhost:8080/front/hello (front).
+- **В браузере:** https://localhost:8443/api/catalog/hello,
+  https://localhost:8443/api/booking/hello,
+  https://localhost:8443/api/notifier/hello, https://localhost:8443/hello
+  (gateway), https://localhost:8443/front/hello (front).
 - **Скриншот:** вывод `make status` и один из адресов в браузере.
 
 ### 2.2. Отдельные микросервисы
@@ -66,11 +68,11 @@ docker compose ps
 ### 2.3. Запуск одной командой
 
 ```bash
-make clean      # остановить и удалить всё
-make up         # то же, что docker compose up -d, плюс ожидание готовности
+make down       # сохранить тома и данные
+make up          # сборка и проверка готовности
 ```
 
-- **Ожидается:** создаются 3 сети, 7 томов и 13 контейнеров, в конце строка
+- **Ожидается:** 4 сети, 10 томов и 29 контейнеров, в конце строка
   «готово» и адрес страницы.
 - **Скриншот:** вывод `make up`.
 
@@ -89,9 +91,9 @@ make mq-status
   `cinema-etcd`, `cinema-haproxy` (БД), `cinema-redis` (кэш),
   `cinema-rabbit1..3` (брокер). В `db-status` один узел Leader, второй
   Sync Standby. В `mq-status` три узла «работает».
-- **В браузере:** http://localhost:15672 — RabbitMQ management UI (логин и
+- **В браузере:** https://localhost:15672 — RabbitMQ management UI (логин и
   пароль в `.env`: `RABBITMQ_USER`, `RABBITMQ_PASSWORD`), вкладка Overview —
-  три узла; http://localhost:7000 — статистика HAProxy.
+  три узла; https://localhost:7000 — статистика HAProxy.
 - **Скриншот:** вывод команд и Overview в RabbitMQ UI.
 
 ---
@@ -100,7 +102,7 @@ make mq-status
 
 ### 3.1. insert, select, update, delete
 
-Все действия делаются на странице http://localhost:8080, результат в БД
+Все действия делаются на странице https://localhost:8443, результат в БД
 показывает `make db-show`.
 
 | Действие на странице | Запрос в БД | Что видно в `make db-show` |
@@ -163,7 +165,7 @@ make db-show
   бронь N, код билета T-...`.
 - **Ожидается в БД:** новая строка в `tickets`; на странице в колонке
   «Билет» появился тот же код.
-- **В браузере:** http://localhost:15672 → Queues → `booking_events`: тип
+- **В браузере:** https://localhost:15672 → Queues → `booking_events`: тип
   quorum, на графике видны опубликованные и доставленные сообщения.
 - **Показать код:** `pay_booking` и `publish_event` в
   `services/booking/main.py`; `on_message` и `issue_ticket` в
@@ -174,15 +176,15 @@ make db-show
 
 ## Этап 4. Сегментация сети и файрвол
 
-### 4.1. Три сети, фиксированные IP
+### 4.1. Четыре сети, фиксированные IP
 
 ```bash
 docker network ls --filter name=cinema
-docker network inspect cinema_public cinema_internal cinema_data \
+docker network inspect cinema_monitor cinema_public cinema_internal cinema_data \
   --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}: {{range .Containers}}{{.Name}}={{.IPv4Address}} {{end}}'
 ```
 
-- **Ожидается:** три сети с подсетями 172.28.1.0/24, 172.28.2.0/24,
+- **Ожидается:** четыре сети с подсетями 172.28.1.0/24, 172.28.2.0/24, 172.28.4.0/24,
   172.28.3.0/24 и адреса контейнеров, как в README, раздел 4.
 - **Открыть:** README.md, раздел 4 (таблица сетей и зон доверия, схема).
 - **Скриншот:** вывод команд и раздел README.
@@ -194,7 +196,7 @@ make fw-apply
 make fw-show
 ```
 
-- **Ожидается:** 25 правил; последние два — `DROP` для всего остального
+- **Ожидается:** 66 правил в CINEMA, последние два — `DROP` для всего остального
   трафика сетей проекта (172.28.0.0/16).
 - **Открыть:** `firewall/rules.v4` — те же правила с комментариями.
 - **Скриншот:** вывод `make fw-show`.
@@ -248,7 +250,7 @@ make fw-break
   списка; покупка завершается строкой `ОШИБКА: ... HTTP 503: booking: база
   данных недоступна`; в логе booking — `ошибка БД: connection timeout
   expired`.
-- **В браузере:** http://localhost:8080 → «Выбрать места» или
+- **В браузере:** https://localhost:8443 → «Выбрать места» или
   «Забронировать» → красное сообщение «Ошибка 503: booking: база данных
   недоступна». Список сеансов при этом работает: у catalog своё правило.
 - **Скриншот:** вывод `make fw-break` и страница с ошибкой.
@@ -286,10 +288,10 @@ make db-failover
   `Время до первой успешной покупки билета: 20–23 с`; число билетов
   выросло на 1; в последней таблице новый узел — Leader, старый — Replica в
   состоянии streaming (через несколько секунд он становится Sync Standby).
-- **В браузере:** http://localhost:7000 — в блоке `postgres` зелёным (UP)
+- **В браузере:** https://localhost:7000 — в блоке `postgres` зелёным (UP)
   отмечен только текущий master; во время переключения он меняется. На
-  странице кинотеатра в «Моих билетах» по e-mail
-  `failover-db@example.com` видны билеты, купленные до и после отказа.
+  странице кинотеатра войдите как admin@cinema.local и нажмите «Обновить билеты».
+  Видны билеты, купленные до и после отказа.
 - **Скриншот:** весь вывод `make db-failover`, страница HAProxy.
 
 ### 5.2. Failover брокера
@@ -305,7 +307,7 @@ make mq-failover
 - **Ожидается:** все 8 покупок завершаются `OK`; лидер очереди сменился;
   `Успешных оплат: 8 из 8`, `Новых билетов: 8`, `РЕЗУЛЬТАТ: потерь нет`;
   затем узел возвращается, и в колонке `online` снова три узла.
-- **В браузере:** http://localhost:15672 → Overview: во время отказа один
+- **В браузере:** https://localhost:15672 → Overview: во время отказа один
   узел красный, после возврата — три зелёных; Queues → `booking_events` →
   поле Leader показывает новый узел.
 - **Скриншот:** весь вывод `make mq-failover`, RabbitMQ UI.
@@ -318,7 +320,7 @@ make db-wipe    # удаляет все данные
 ```
 
 - **Ожидается после `db-wipe`:** во всех таблицах 0 строк; на странице
-  http://localhost:8080 список сеансов пуст.
+  https://localhost:8443 список сеансов пуст.
 
 ```bash
 make restore    # восстанавливает из последней копии
@@ -337,3 +339,7 @@ make restore    # восстанавливает из последней коп�
   SLA с обоснованием и ссылкой на время переключения, измеренное в 5.1 и
   5.2.
 - **Скриншот:** таблицы документа.
+
+## Этапы 6–10
+
+[Балансировка, поды, контроль доступа, TLS, WAF, Prometheus и ELK](final.md)

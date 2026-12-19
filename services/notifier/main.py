@@ -34,7 +34,9 @@ RABBIT_PARAMS = pika.ConnectionParameters(
     connection_attempts=1,
 )
 
+from telemetry import instrument
 app = FastAPI(title="notifier")
+instrument(app)
 
 
 def issue_ticket(booking_id):
@@ -74,7 +76,7 @@ def on_message(channel, method, properties, body):
                 log.warning("БД недоступна, повтор через 3 с: %s", exc)
                 channel.connection.sleep(3)
     else:
-        log.info("уведомление для %s: %s", event.get("email"), event.get("type"))
+        log.info("уведомление %s", event.get("type"))
 
     # Подтверждаем только после успешной обработки
     channel.basic_ack(delivery_tag=method.delivery_tag)

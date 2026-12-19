@@ -4,11 +4,14 @@
 source "$(dirname "$0")/lib.sh"
 
 title "1. Удаляем правило: booking -> haproxy:5432 (PostgreSQL)"
-ipt -D DOCKER-USER "${BOOKING_DB_RULE[@]}"
-ipt -L DOCKER-USER -n --line-numbers | grep -E 'num|booking' || true
+ipt -D CINEMA "${BOOKING_DB_RULE[@]}"
+ipt -L CINEMA -n --line-numbers | grep -E 'num|booking' || true
 
 title "2. Пробуем купить билет (ожидается ошибка)"
-python3 scripts/buy.py --base "$BASE_URL" --email "firewall@example.com" || true
+if docker exec -e ADMIN_PASSWORD cinema-edge python /scripts/buy.py; then
+  echo "Ошибка проверки: неожиданно удалось купить билет"
+  exit 1
+fi
 
 title "3. Ошибка в логе сервиса booking"
 docker logs --since 30s cinema-booking 2>&1 | grep -i "ошибка БД" | tail -3

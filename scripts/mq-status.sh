@@ -15,4 +15,3 @@ title "Очередь booking_events"
 docker exec "cinema-$NODE" rabbitmqctl -q list_queues name type leader members online messages
 
 echo
-echo "Management UI: http://localhost:15672 (логин и пароль — RABBITMQ_USER / RABBITMQ_PASSWORD из .env)"

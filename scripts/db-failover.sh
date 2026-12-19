@@ -1,7 +1,6 @@
 #!/bin/bash
 # Демонстрация 5.1: отказ master PostgreSQL и автоматическое переключение.
 source "$(dirname "$0")/lib.sh"
-EMAIL="failover-db@example.com"
 
 title "1. Состояние до отказа"
 OLD=$(pg_leader)
@@ -9,12 +8,13 @@ docker exec "cinema-$OLD" patronictl list
 echo "Master сейчас: $OLD"
 
 title "2. Покупаем билет до отказа"
-python3 scripts/buy.py --base "$BASE_URL" --email "$EMAIL"
+docker exec -e ADMIN_PASSWORD cinema-edge python /scripts/buy.py
 BEFORE=$(psql_on "$OLD" -At -c "SELECT count(*) FROM tickets")
 echo "Билетов в БД: $BEFORE"
 
 title "3. Аварийно завершаем master: docker kill cinema-$OLD"
 T0=$(now)
+trap 'docker start "cinema-$OLD" >/dev/null 2>&1 || true' EXIT
 docker kill "cinema-$OLD" >/dev/null
 [ "$OLD" = "patroni1" ] && NEW=patroni2 || NEW=patroni1
 
@@ -25,13 +25,15 @@ done
 T_PROMOTE=$(elapsed "$T0")
 echo " готово"
 
+report=$(mktemp)
 echo -n "Ждём, пока покупка билета снова заработает"
-until python3 scripts/buy.py --base "$BASE_URL" --email "$EMAIL" >/tmp/cinema-buy.out 2>&1; do
+until docker exec -e ADMIN_PASSWORD cinema-edge python /scripts/buy.py >"$report" 2>&1; do
   echo -n "."; sleep 0.5
 done
 T_SERVICE=$(elapsed "$T0")
 echo " готово"
-cat /tmp/cinema-buy.out
+cat "$report"
+rm -f "$report"
 
 title "4. Результат переключения"
 docker exec "cinema-$NEW" patronictl list
@@ -46,6 +48,7 @@ psql_on "$NEW" -c "SELECT t.id, t.code, b.customer_email, t.issued_at FROM ticke
 
 title "6. Возвращаем старый master: docker start cinema-$OLD"
 docker start "cinema-$OLD" >/dev/null
+trap - EXIT
 echo -n "Ждём, пока $OLD подключится как standby"
 until docker exec "cinema-$NEW" patronictl list 2>/dev/null | grep "$OLD" | grep -Eq "(Replica|Sync Standby).*streaming"; do
   echo -n "."; sleep 1

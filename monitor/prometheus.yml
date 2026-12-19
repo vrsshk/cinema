@@ -1,0 +1,81 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+alerting:
+  alertmanagers:
+  - static_configs:
+    - targets:
+      - alertmanager:9093
+rule_files:
+- alerts.yml
+scrape_configs:
+- job_name: linux
+  static_configs:
+  - targets:
+    - node:9100
+- job_name: postgres
+  static_configs:
+  - targets:
+    - pg1:9187
+    - pg2:9187
+- job_name: redis
+  static_configs:
+  - targets:
+    - redis-metrics:9121
+- job_name: nginx
+  static_configs:
+  - targets:
+    - gateway-metrics:9113
+    - front-metrics:9113
+- job_name: haproxy
+  static_configs:
+  - targets:
+    - balance:8404
+    - haproxy:8404
+- job_name: rabbitmq
+  static_configs:
+  - targets:
+    - rabbit1:15692
+    - rabbit2:15692
+    - rabbit3:15692
+- job_name: patroni
+  static_configs:
+  - targets:
+    - patroni1:8008
+    - patroni2:8008
+- job_name: etcd
+  static_configs:
+  - targets:
+    - etcd:2379
+- job_name: prometheus
+  static_configs:
+  - targets:
+    - localhost:9090
+- job_name: grafana
+  static_configs:
+  - targets:
+    - grafana:3000
+- job_name: alertmanager
+  static_configs:
+  - targets:
+    - alertmanager:9093
+- job_name: catalog
+  static_configs:
+  - targets:
+    - catalog:8000
+- job_name: catalog2
+  static_configs:
+  - targets:
+    - catalog2:8000
+- job_name: edge
+  static_configs:
+  - targets:
+    - edge:8000
+- job_name: notifier
+  static_configs:
+  - targets:
+    - notifier:8000
+- job_name: booking
+  static_configs:
+  - targets:
+    - booking:8000

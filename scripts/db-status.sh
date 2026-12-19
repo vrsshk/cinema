@@ -11,4 +11,4 @@ title "Текущий master"
 echo "$(pg_leader)"
 
 title "HAProxy: куда идут запросы на 5432 (UP — только master)"
-curl -s "http://localhost:7000/;csv" | awk -F, '$1 == "postgres" && $2 != "FRONTEND" && $2 != "BACKEND" { print $2 ": " $18 }'
+docker exec cinema-haproxy wget -qO- 'http://127.0.0.1:7000/;csv' | awk -F, '$1 == "postgres" && $2 != "FRONTEND" && $2 != "BACKEND" { print $2 ": " $18 }'

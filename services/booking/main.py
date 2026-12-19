@@ -16,7 +16,7 @@ import time
 import pika
 import psycopg
 import redis
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
@@ -52,7 +52,9 @@ RABBIT_PARAMS = pika.ConnectionParameters(
     connection_attempts=1,
 )
 
+from telemetry import instrument
 app = FastAPI(title="booking")
+instrument(app)
 
 
 # ---------- вспомогательные функции ----------
@@ -137,12 +139,15 @@ def redis_error(request, exc):
 
 
 # ---------- API ----------
+from accounts import install
+buyer = install(app, db)
+
+
 class BookingIn(BaseModel):
     session_id: int
     row: int
     seat: int
     customer_name: str
-    customer_email: str
 
 
 @app.get("/hello")
@@ -191,7 +196,7 @@ def seats(session_id: int):
 
 
 @app.post("/bookings", status_code=201)
-def create_booking(data: BookingIn):
+def create_booking(data: BookingIn, email: str = Depends(buyer)):
     """Бронь места: INSERT в БД + ключ в Redis с TTL."""
     key = hold_key(data.session_id, data.row, data.seat)
 
@@ -212,7 +217,7 @@ def create_booking(data: BookingIn):
 
         # Временная бронь в Redis: SET NX — только если ключа ещё нет.
         # Ключ сам исчезнет через HOLD_TTL секунд.
-        if not cache.set(key, data.customer_email, nx=True, ex=HOLD_TTL):
+        if not cache.set(key, email, nx=True, ex=HOLD_TTL):
             raise HTTPException(409, "Место уже забронировано другим покупателем")
 
         # 1. Запись в БД (INSERT)
@@ -220,7 +225,7 @@ def create_booking(data: BookingIn):
             booking = conn.execute(
                 """INSERT INTO bookings (session_id, row_num, seat_num, customer_name, customer_email)
                    VALUES (%s, %s, %s, %s, %s) RETURNING *""",
-                (data.session_id, data.row, data.seat, data.customer_name, data.customer_email),
+                (data.session_id, data.row, data.seat, data.customer_name, email),
             ).fetchone()
             conn.commit()
         except psycopg.errors.UniqueViolation:
@@ -243,10 +248,10 @@ def create_booking(data: BookingIn):
 
 
 @app.post("/bookings/{booking_id}/pay")
-def pay_booking(booking_id: int):
+def pay_booking(booking_id: int, email: str = Depends(buyer)):
     """Оплата брони (заглушка: платёж всегда успешен). UPDATE статуса на paid."""
     with db() as conn:
-        booking = conn.execute("SELECT * FROM bookings WHERE id = %s", (booking_id,)).fetchone()
+        booking = conn.execute("SELECT * FROM bookings WHERE id = %s AND customer_email = %s FOR UPDATE", (booking_id, email)).fetchone()
         if booking is None:
             raise HTTPException(404, "Бронь не найдена")
 
@@ -287,10 +292,10 @@ def pay_booking(booking_id: int):
 
 
 @app.delete("/bookings/{booking_id}")
-def cancel_booking(booking_id: int):
+def cancel_booking(booking_id: int, email: str = Depends(buyer)):
     """Отмена неоплаченной брони: DELETE из БД."""
     with db() as conn:
-        booking = conn.execute("SELECT * FROM bookings WHERE id = %s", (booking_id,)).fetchone()
+        booking = conn.execute("SELECT * FROM bookings WHERE id = %s AND customer_email = %s FOR UPDATE", (booking_id, email)).fetchone()
         if booking is None:
             raise HTTPException(404, "Бронь не найдена")
         if booking["status"] == "paid":
@@ -311,7 +316,7 @@ def cancel_booking(booking_id: int):
 
 
 @app.get("/bookings")
-def my_bookings(email: str):
+def my_bookings(email: str = Depends(buyer)):
     """Мои брони и билеты (SELECT). Билет появляется после работы notifier."""
     with db() as conn:
         drop_expired(conn)

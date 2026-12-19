@@ -44,3 +44,5 @@ th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #323747; }
 td button { margin-right: 4px; padding: 5px 9px; }
 .muted { color: #a8adbd; font-size: 14px; }
 code { background: #14161c; padding: 2px 6px; border-radius: 4px; }
+
+[hidden]{display:none!important} header,.user{flex-wrap:wrap;gap:8px} #admin input,#admin select{padding:9px;margin:4px}

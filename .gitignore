@@ -4,3 +4,7 @@ backups/*
 !backups/.gitkeep
 __pycache__/
 *.pyc
+
+tls/
+results/
+monitor/auth

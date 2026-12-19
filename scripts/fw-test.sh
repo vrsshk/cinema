@@ -10,7 +10,7 @@ FAILED=0
 probe() {
   local container=$1 ip=$2 port=$3
   case "$container" in
-    catalog|booking|notifier|patroni*)   # образы на Debian: есть bash
+    edge|catalog|booking|notifier|patroni*)   # образы на Debian: есть bash
       docker exec "cinema-$container" timeout 2 bash -c "exec 3<>/dev/tcp/$ip/$port" 2>/dev/null ;;
     *)                                   # образы на Alpine: есть nc
       docker exec "cinema-$container" nc -z -w 2 "$ip" "$port" 2>/dev/null ;;
@@ -41,8 +41,10 @@ row() {
 row "ОТКУДА" "КУДА" "АДРЕС" "ПРАВИЛО" "ФАКТ" "ИТОГ"
 
 title "Разрешённый трафик"
-check allow gateway  "front"                 172.28.2.20 80
-check allow gateway  "booking"               172.28.2.22 8000
+check allow gateway  "edge"                  172.28.2.26 8000
+check allow edge     "front"                 172.28.2.20 80
+check allow edge     "balance"               172.28.2.25 8080
+check allow edge     "booking"               172.28.2.22 8000
 check allow booking  "HAProxy (PostgreSQL)"  172.28.3.10 5432
 check allow booking  "HAProxy (RabbitMQ)"    172.28.3.10 5672
 check allow booking  "Redis"                 172.28.3.14 6379
@@ -67,7 +69,7 @@ check deny catalog   "etcd"                  172.28.3.13 2379
 check deny booking   "RabbitMQ мимо HAProxy" 172.28.3.31 5672
 
 title "Счётчики запрещающих правил (pkts растёт после проверок)"
-ipt -L DOCKER-USER -n -v | grep -E 'pkts|DROP'
+ipt -L CINEMA -n -v | grep -E 'pkts|DROP'
 
 echo
 [ "$FAILED" = "0" ] && echo "ИТОГ: все проверки совпали с ожиданием" || { echo "ИТОГ: есть расхождения"; exit 1; }

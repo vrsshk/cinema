@@ -1,6 +1,8 @@
 #!/bin/bash
 # Резервная копия БД: полный логический дамп (pg_dump) в каталог backups/.
 source "$(dirname "$0")/lib.sh"
+umask 077
+mkdir -p backups
 KEEP_DAYS=7   # срок хранения ежедневных копий
 
 LEADER=$(pg_leader)

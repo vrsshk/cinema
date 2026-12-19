@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # Настройки (пароли, порт) из .env
 set -a; source .env; set +a
-BASE_URL="http://localhost:${GATEWAY_PORT:-8080}"
+BASE_URL="https://localhost:${GATEWAY_PORT:-8443}"
 
 title() { echo; echo "=== $* ==="; }
 

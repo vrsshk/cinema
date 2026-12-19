@@ -1,31 +1,30 @@
 #!/usr/bin/env python3
-"""Покупка одного билета через gateway — как это делает страница в браузере.
+"""Покупка одного билета из внутренней сети для проверки HA без публичного ограничения WAF.
 
 Шаги: найти свободное место -> забронировать -> оплатить -> дождаться билета.
 Используется в демонстрациях (файрвол, failover). Только стандартная библиотека.
 
 Код возврата: 0 — билет куплен, 1 — ошибка (её текст печатается).
 """
-import argparse
+import argparse, os, base64
 import json
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--base", default="http://localhost:8080", help="адрес gateway")
-parser.add_argument("--email", default="demo@example.com")
 parser.add_argument("--no-ticket", action="store_true", help="не ждать выдачи билета")
 args = parser.parse_args()
+args.email = "admin@cinema.local"
+auth = base64.b64encode((args.email + ":" + os.environ["ADMIN_PASSWORD"]).encode()).decode()
 
 
 def api(method, path, body=None):
     """HTTP-запрос к gateway; возвращает разобранный JSON или завершает скрипт с ошибкой."""
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(args.base + path, data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(path.replace("/api/catalog/", "http://balance:8080/").replace("/api/booking/", "http://booking:8000/"), data=data, method=method,
+                                 headers={"Content-Type": "application/json", **({"Authorization":"Basic " + auth} if "/api/booking/" in path else {})})
     try:
         with urllib.request.urlopen(req, timeout=45) as resp:
             return json.loads(resp.read())
@@ -69,9 +68,8 @@ print(f"OK: бронь {booking['id']} оплачена — «{session['movie']}
 
 # 4. Ждём, пока notifier выдаст билет
 if not args.no_ticket:
-    query = urllib.parse.urlencode({"email": args.email})
     for _ in range(40):
-        mine = api("GET", f"/api/booking/bookings?{query}")
+        mine = api("GET", "/api/booking/bookings")
         code = next((b["ticket_code"] for b in mine if b["id"] == booking["id"]), None)
         if code:
             print(f"OK: билет выдан, код {code}")

@@ -4,10 +4,12 @@ set -e
 cd "$(dirname "$0")/.."
 
 if [ -f .env ]; then
-  echo ".env уже существует, не трогаю"
+  grep -q "^METRICS_PASSWORD=" .env || echo "METRICS_PASSWORD=$(openssl rand -hex 16)" >> .env
+  grep -q "^ADMIN_PASSWORD=" .env || echo "ADMIN_PASSWORD=$(openssl rand -hex 16)" >> .env
   exit 0
 fi
 
+umask 077
 cp .env.example .env
 # Каждое вхождение change_me заменяем на свою случайную строку
 while grep -q change_me .env; do

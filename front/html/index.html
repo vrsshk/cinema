@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
   <title>Онлайн-кинотеатр</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +12,10 @@
     <h1>Онлайн-кинотеатр</h1>
     <div class="user">
       <input id="name" placeholder="Ваше имя">
-      <input id="email" placeholder="E-mail">
+      <input id="email" type="email" placeholder="E-mail">
+      <input id="password" type="password" placeholder="Пароль">
+      <button id="login">Войти</button>
+      <button id="logout" hidden>Выйти</button>
     </div>
   </header>
 
@@ -19,6 +23,14 @@
   <div id="message" hidden></div>
 
   <main>
+    <section id="admin" hidden>
+      <h2>Учётные записи</h2>
+      <p>Для существующего адреса поменяются пароль и роль.</p>
+      <input id="account" type="email" placeholder="E-mail">
+      <input id="secret" type="password" placeholder="Пароль от 12 символов">
+      <select id="role"><option value="buyer">Покупатель</option><option value="viewer">Зритель</option><option value="admin">Администратор</option></select>
+      <button id="save">Сохранить</button>
+    </section>
     <section>
       <h2>Сеансы</h2>
       <div id="sessions" class="cards"></div>
@@ -39,6 +51,7 @@
 
     <section>
       <h2>Мои брони и билеты</h2>
+      <button id="reload" hidden>Обновить билеты</button>
       <div class="table-wrap">
         <table>
           <thead>
@@ -48,7 +61,7 @@
           <tbody id="bookings"></tbody>
         </table>
       </div>
-      <p id="no-bookings" class="muted">Пока ничего нет. Введите e-mail и забронируйте место.</p>
+      <p id="no-bookings" class="muted">Пока ничего нет. Войдите и забронируйте место.</p>
     </section>
 
   </main>

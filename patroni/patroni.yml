@@ -36,11 +36,14 @@ bootstrap:
 
 postgresql:
   listen: 0.0.0.0:5432
+  basebackup:
+    checkpoint: fast
   data_dir: /var/lib/postgresql/data/pgdata
   bin_dir: /usr/lib/postgresql/16/bin
   # Кто и откуда может подключаться к PostgreSQL
   pg_hba:
     - local all all peer
+    - host replication replicator 127.0.0.1/32 scram-sha-256
     - host replication replicator 172.28.3.0/24 scram-sha-256
     - host all all 172.28.3.0/24 scram-sha-256
     - host all all 127.0.0.1/32 scram-sha-256

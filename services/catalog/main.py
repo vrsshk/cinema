@@ -34,7 +34,9 @@ cache = redis.Redis(
     socket_connect_timeout=2,
 )
 
+from telemetry import instrument
 app = FastAPI(title="catalog")
+instrument(app)
 
 
 def db():

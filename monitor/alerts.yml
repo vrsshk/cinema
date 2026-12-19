@@ -1,0 +1,14 @@
+groups:
+  - name: cinema
+    rules:
+      - alert: CinemaServiceDown
+        expr: up == 0 or pg_up == 0 or redis_up == 0 or nginx_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: 'Нет ответа от {{ $labels.instance }}. Проверьте docker compose ps и логи {{ $labels.job }}.'
+      - alert: CinemaSecurityWarning
+        expr: sum(increase(cinema_requests_total{job="edge",status=~"401|403|405|415|429"}[2m])) >= 2
+        labels: {severity: warning}
+        annotations:
+          summary: 'Повторные отказы за две минуты. Проверьте журнал edge и источник запросов.'
