@@ -85,6 +85,7 @@ services:
         mode: non-blocking
   catalog:
     build: ./services/catalog
+    pull_policy: never
     image: cinema-catalog
     container_name: cinema-catalog
     environment:
@@ -111,6 +112,7 @@ services:
         mode: non-blocking
   booking:
     build: ./services/booking
+    pull_policy: never
     image: cinema-booking
     container_name: cinema-booking
     environment:
@@ -142,6 +144,7 @@ services:
         mode: non-blocking
   notifier:
     build: ./services/notifier
+    pull_policy: never
     image: cinema-notifier
     container_name: cinema-notifier
     environment:
@@ -207,6 +210,7 @@ services:
         mode: non-blocking
   patroni1:
     build: ./patroni
+    pull_policy: never
     image: cinema-patroni
     container_name: cinema-patroni1
     hostname: patroni1
@@ -238,7 +242,7 @@ services:
         tag: patroni1
         mode: non-blocking
   patroni2:
-    build: ./patroni
+    pull_policy: never
     image: cinema-patroni
     container_name: cinema-patroni2
     hostname: patroni2
@@ -417,6 +421,7 @@ services:
         tag: balance
         mode: non-blocking
   edge:
+    pull_policy: never
     image: cinema-edge
     container_name: cinema-edge
     networks:

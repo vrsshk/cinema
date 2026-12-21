@@ -106,7 +106,13 @@ rotate: ## Перевыпустить сертификат
 	bash scripts/tls.sh rotate
 	docker compose restart gateway console
 
-.PHONY: smoke monitor-check
+.PHONY: smoke monitor-check accounts-check logs-check
+logs-check: ## Проверить доставку журналов всех сервисов и двух оповещений
+	python3 scripts/check_logs.py --alerts
+
+accounts-check: ## Проверить регистрацию и роли (10 запросов, две тестовые записи)
+	@set -a; . ./.env; python3 scripts/check_accounts.py
+
 smoke: ## Проверить весь цикл покупки через TLS (после минуты без запросов)
 	@set -a; . ./.env; python3 scripts/smoke.py
 

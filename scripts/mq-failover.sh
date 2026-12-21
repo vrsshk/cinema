@@ -6,7 +6,9 @@ source "$(dirname "$0")/lib.sh"
 COUNT=8   # сколько билетов купить за время демонстрации
 
 title "1. Состояние до отказа"
+bash scripts/queue-ready.sh
 OLD=$(mq_leader)
+[[ $OLD =~ ^rabbit[123]$ ]] || exit 1
 docker exec "cinema-$OLD" rabbitmqctl -q list_queues name type leader members online
 echo "Лидер очереди booking_events: $OLD"
 LEADER_PG=$(pg_leader)
@@ -34,6 +36,7 @@ done
 title "3. Новый лидер очереди"
 NEW=$(mq_leader)
 echo "Лидер был: $OLD, стал: $NEW"
+[[ $NEW =~ ^rabbit[123]$ && $NEW != "$OLD" ]] || { echo "Переключение не подтверждено"; exit 1; }
 docker exec "cinema-$(mq_alive_node)" rabbitmqctl -q list_queues name type leader members online messages
 
 title "4. Сообщения не потеряны"
@@ -41,7 +44,7 @@ sleep 3   # даём notifier обработать последние событ
 AFTER=$(psql_on "$LEADER_PG" -At -c "SELECT count(*) FROM tickets")
 echo "Успешных оплат: $PAID из $COUNT"
 echo "Новых билетов:  $((AFTER - BEFORE)) (должно совпадать с числом оплат)"
-[ "$((AFTER - BEFORE))" = "$PAID" ] && echo "РЕЗУЛЬТАТ: потерь нет" || { echo "РЕЗУЛЬТАТ: ЕСТЬ РАСХОЖДЕНИЕ"; exit 1; }
+[ "$PAID" = "$COUNT" ] && [ "$((AFTER - BEFORE))" = "$PAID" ] && echo "РЕЗУЛЬТАТ: потерь нет" || { echo "РЕЗУЛЬТАТ: ЕСТЬ РАСХОЖДЕНИЕ"; exit 1; }
 
 title "5. Возвращаем узел: docker start cinema-$OLD"
 docker start "cinema-$OLD" >/dev/null

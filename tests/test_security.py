@@ -41,6 +41,24 @@ class Gateway(unittest.TestCase):
 
 
 class Roles(unittest.TestCase):
+    def test_signup(self):
+        from contextlib import nullcontext
+        from unittest.mock import MagicMock
+        app = FastAPI()
+        conn = MagicMock()
+        install(app, lambda: nullcontext(conn))
+        client = TestClient(app)
+        data = dict(email="Buyer@example.org", password="random-test-pass")
+        for change, code in [({"role":"admin"},422), ({"email":ADMIN.upper()},400),
+                             ({"password":"short"},400), ({"email":"bad"},400)]:
+            self.assertEqual(client.post("/register",json={**data,**change}).status_code,code)
+        conn.execute.assert_not_called()
+        response = client.post("/register", json=data)
+        self.assertEqual(response.status_code,201)
+        self.assertEqual(response.json(),dict(email="buyer@example.org",role="buyer"))
+        conn.execute.return_value.fetchone.return_value = None
+        self.assertEqual(client.post("/register", json=data).status_code,409)
+
     def test_roles(self):
         from contextlib import nullcontext
         from unittest.mock import MagicMock

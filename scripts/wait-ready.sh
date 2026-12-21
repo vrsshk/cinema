@@ -12,12 +12,10 @@ for i in $(seq 1 120); do
      && docker exec cinema-patroni1 patronictl list 2>/dev/null | grep -q streaming; then
     docker exec -i -u postgres "cinema-$(pg_leader)" psql -v ON_ERROR_STOP=1 -d "$APP_DB_NAME" -c "SET ROLE $APP_DB_USER" -f /db/accounts.sql
     docker exec -i -u postgres -e METRICS_PASSWORD "cinema-$(pg_leader)" psql -v ON_ERROR_STOP=1 -d "$APP_DB_NAME" -f /db/monitor.sql
-    code=$(curl -sS --cacert tls/server.crt -o /dev/null -w '%{http_code}' "$BASE_URL/hello")
-    if [[ "$code" == 429 ]]; then
-      echo "Вход работает, дождитесь сброса минутного лимита"
-    elif [[ "$code" != 200 ]]; then
-      echo "Ошибка HTTPS: $code"; exit 1
-    fi
+    bash scripts/queue-ready.sh --repair
+    # Проверим сертификат без расхода одного из десяти запросов пользователя.
+    timeout 10 openssl s_client -connect "localhost:${GATEWAY_PORT:-8443}" -servername localhost \
+      -verify_hostname localhost -verify_return_error -CAfile tls/server.crt -brief </dev/null
     echo " готово"
     echo "Откройте в браузере: $BASE_URL"
     exit 0

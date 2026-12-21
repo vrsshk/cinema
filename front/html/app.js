@@ -244,18 +244,42 @@ $("reload").onclick = loadBookings;
 
 
 let token = "";
+let registering = false;
+$("signup").onclick = () => {
+  registering = !registering;
+  $("hint").hidden = !registering;
+  $("signup").textContent = registering ? "Назад ко входу" : "Регистрация";
+  $("login").textContent = registering ? "Создать аккаунт" : "Войти";
+  $("password").autocomplete = registering ? "new-password" : "current-password";
+  $("message").hidden = true;
+  $("email").focus();
+};
 $("login").onclick = async () => {
+  const email = $("email").value.trim().toLowerCase();
+  const password = $("password").value;
+  if (!email || !$("email").checkValidity() || !password) return showMessage("Укажите e-mail и пароль", true);
+  if (!/^[!-~]+$/.test(password) || (registering && (password.length < 12 || password.length > 128)))
+    return showMessage("Проверьте пароль. При регистрации нужно 12–128 символов ASCII без пробелов.", true);
+  $("signup").disabled = $("login").disabled = $("email").disabled = $("password").disabled = true;
   try {
-    token = "Basic " + btoa($("email").value.trim() + ":" + $("password").value);
-    const me = await api("GET", "/api/booking/me");
-    $("email").disabled = true;
+    const credentials = "Basic " + btoa(email + ":" + password);
+    token = registering ? "" : credentials;
+    const me = registering ? await api("POST", "/api/booking/register", {email, password})
+                           : await api("GET", "/api/booking/me");
+    token = credentials;
+    $("email").value = me.email;
+    $("signup").hidden = $("hint").hidden = true;
     $("password").value = "";
     $("password").hidden = $("login").hidden = true;
     $("logout").hidden = false;
     $("admin").hidden = me.role !== "admin";
     showMessage("Вы вошли как " + me.email + " (" + me.role + ")");
     $("reload").hidden = me.role === "viewer";
-  } catch (e) { token = ""; showMessage(e.message, true); }
+  } catch (e) {
+    token = "";
+    $("signup").disabled = $("login").disabled = $("email").disabled = $("password").disabled = false;
+    showMessage(e.message, true);
+  }
 };
 $("logout").onclick = () => location.reload();
 $("save").onclick = async () => {

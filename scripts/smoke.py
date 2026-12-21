@@ -34,7 +34,7 @@ if __name__ == "__main__":
     email = "test-" + secrets.token_hex(5) + "@example.org"
     password = secrets.token_hex(16)
     buyer = email + ":" + password
-    call("booking/users", "POST", dict(email=email,password=password,role="buyer"), account=admin)
+    call("booking/register", "POST", dict(email=email, password=password), 201)
     session = call("catalog/sessions")[0]["id"]
     seats = call(f"booking/sessions/{session}/seats")
     taken = {(t["row"], t["seat"]) for t in seats["taken"]}

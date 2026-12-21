@@ -45,4 +45,6 @@ td button { margin-right: 4px; padding: 5px 9px; }
 .muted { color: #a8adbd; font-size: 14px; }
 code { background: #14161c; padding: 2px 6px; border-radius: 4px; }
 
-[hidden]{display:none!important} header,.user{flex-wrap:wrap;gap:8px} #admin input,#admin select{padding:9px;margin:4px}
+[hidden]{display:none!important} header,.user{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#hint{flex-basis:100%;color:#ced3e1;max-width:760px}
+ #admin input,#admin select{padding:9px;margin:4px}

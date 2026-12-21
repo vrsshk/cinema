@@ -22,7 +22,7 @@ routes = [
     (r"/(?:index\.html|app\.js|style\.css)?", "front", ""),
     (r"/front/hello", "front", "/front"),
     (r"/api/catalog/(?:hello|movies|sessions(?:/\d+)?)", "balance:8080", "/api/catalog"),
-    (r"/api/booking/(?:hello|me|users|sessions/\d+/seats|bookings(?:/\d+(?:/pay)?)?)", "booking:8000", "/api/booking"),
+    (r"/api/booking/(?:hello|me|register|users|sessions/\d+/seats|bookings(?:/\d+(?:/pay)?)?)", "booking:8000", "/api/booking"),
     (r"/api/notifier/hello", "notifier:8000", "/api/notifier"),
 ]
 
